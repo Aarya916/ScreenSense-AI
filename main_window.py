@@ -1,114 +1,144 @@
 from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
+    QHBoxLayout,
     QVBoxLayout,
+    QPushButton,
     QLabel,
-    QMenuBar,
-    QMessageBox
+    QStackedWidget,
+    QFrame,
+    QMessageBox,
 )
-
 from PySide6.QtCore import Qt
 
 
 class MainWindow(QMainWindow):
 
     def __init__(self):
-
         super().__init__()
 
         self.setWindowTitle("ScreenSense AI")
-
         self.setMinimumSize(1000, 650)
-
         self.resize(1280, 800)
 
-        self.create_menu()
-
-        self.create_main_content()
-
+        self.setup_ui()
         self.statusBar().showMessage("Ready | ScreenSense AI")
 
-
-    def create_menu(self):
-
-        menu_bar = self.menuBar()
-
-        file_menu = menu_bar.addMenu("File")
-
-        exit_action = file_menu.addAction("Exit")
-
-        exit_action.triggered.connect(self.close)
-
-        help_menu = menu_bar.addMenu("Help")
-
-        about_action = help_menu.addAction("About")
-
-        about_action.triggered.connect(self.show_about)
-
-
-    def create_main_content(self):
+    def setup_ui(self):
 
         central_widget = QWidget()
-
         self.setCentralWidget(central_widget)
 
-        layout = QVBoxLayout(central_widget)
+        main_layout = QHBoxLayout(central_widget)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
 
-        layout.setContentsMargins(30, 30, 30, 30)
+        # SIDEBAR
+        sidebar = QFrame()
+        sidebar.setFixedWidth(230)
+        sidebar.setStyleSheet("""
+            QFrame {
+                background-color: #151922;
+            }
+        """)
 
-        layout.setSpacing(20)
+        sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout.setContentsMargins(15, 25, 15, 15)
+        sidebar_layout.setSpacing(12)
 
-        # Application heading
+        title = QLabel("ScreenSense AI")
+        title.setStyleSheet("""
+            color: white;
+            font-size: 21px;
+            font-weight: bold;
+            padding: 10px;
+        """)
 
-        heading = QLabel("Welcome to ScreenSense AI")
+        sidebar_layout.addWidget(title)
 
+        # NAVIGATION BUTTONS
+        self.pages = QStackedWidget()
+
+        self.navigation = [
+            "Dashboard",
+            "Gallery",
+            "Duplicates",
+            "OCR Search",
+            "AI Search",
+            "Statistics",
+            "Settings",
+        ]
+
+        for index, name in enumerate(self.navigation):
+
+            button = QPushButton(name)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+
+            button.setStyleSheet("""
+                QPushButton {
+                    color: #cbd5e1;
+                    background-color: transparent;
+                    border: none;
+                    padding: 13px;
+                    text-align: left;
+                    font-size: 14px;
+                    border-radius: 6px;
+                }
+
+                QPushButton:hover {
+                    background-color: #293244;
+                    color: white;
+                }
+            """)
+
+            button.clicked.connect(
+                lambda checked=False, i=index: self.pages.setCurrentIndex(i)
+            )
+
+            sidebar_layout.addWidget(button)
+
+            self.pages.addWidget(self.create_page(name))
+
+        sidebar_layout.addStretch()
+
+        # MAIN CONTENT
+        content_layout = QVBoxLayout()
+        content_layout.setContentsMargins(30, 30, 30, 30)
+
+        content_layout.addWidget(self.pages)
+
+        main_layout.addWidget(sidebar)
+        main_layout.addLayout(content_layout)
+
+        self.setStyleSheet("""
+            QMainWindow {
+                background-color: #0d1117;
+            }
+        """)
+
+    def create_page(self, name):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        heading = QLabel(name)
         heading.setStyleSheet("""
+            color: white;
             font-size: 28px;
             font-weight: bold;
         """)
 
-        # Application description
-
         description = QLabel(
-            "Your intelligent screenshot management workspace."
+            f"Welcome to the {name} section of ScreenSense AI."
         )
 
         description.setStyleSheet("""
+            color: #94a3b8;
             font-size: 14px;
-            color: #888888;
-        """)
-
-        # Main placeholder
-
-        content = QLabel(
-            "Your screenshot gallery will appear here."
-        )
-
-        content.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        content.setMinimumHeight(400)
-
-        content.setStyleSheet("""
-            background-color: #292d35;
-            border-radius: 12px;
-            font-size: 18px;
-            color: #aaaaaa;
         """)
 
         layout.addWidget(heading)
-
         layout.addWidget(description)
+        layout.addStretch()
 
-        layout.addWidget(content, 1)
-
-
-    def show_about(self):
-
-        QMessageBox.about(
-            self,
-            "About ScreenSense AI",
-            "ScreenSense AI\n\n"
-            "An intelligent screenshot management application.\n\n"
-            "Version 0.1.0\n"
-            "Currently under development."
-        )
+        return page
