@@ -1,13 +1,16 @@
+import sys
+
 from PySide6.QtWidgets import (
+    QApplication,
     QMainWindow,
     QWidget,
-    QHBoxLayout,
     QVBoxLayout,
-    QPushButton,
+    QHBoxLayout,
+    QGridLayout,
     QLabel,
+    QPushButton,
     QStackedWidget,
     QFrame,
-    QMessageBox,
 )
 from PySide6.QtCore import Qt
 
@@ -56,7 +59,7 @@ class MainWindow(QMainWindow):
 
         sidebar_layout.addWidget(title)
 
-        # NAVIGATION BUTTONS
+        # NAVIGATION
         self.pages = QStackedWidget()
 
         self.navigation = [
@@ -92,19 +95,22 @@ class MainWindow(QMainWindow):
             """)
 
             button.clicked.connect(
-                lambda checked=False, i=index: self.pages.setCurrentIndex(i)
+                lambda checked=False, i=index:
+                self.pages.setCurrentIndex(i)
             )
 
             sidebar_layout.addWidget(button)
 
-            self.pages.addWidget(self.create_page(name))
+            if name == "Dashboard":
+                self.pages.addWidget(self.create_dashboard())
+            else:
+                self.pages.addWidget(self.create_page(name))
 
         sidebar_layout.addStretch()
 
         # MAIN CONTENT
         content_layout = QVBoxLayout()
         content_layout.setContentsMargins(30, 30, 30, 30)
-
         content_layout.addWidget(self.pages)
 
         main_layout.addWidget(sidebar)
@@ -139,6 +145,127 @@ class MainWindow(QMainWindow):
 
         layout.addWidget(heading)
         layout.addWidget(description)
+        layout.addStretch()
+
+        return page
+
+    def create_dashboard(self):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(20)
+
+        # HEADING
+        heading = QLabel("Dashboard")
+        heading.setStyleSheet("""
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+        """)
+
+        subtitle = QLabel(
+            "Your screenshot management overview"
+        )
+        subtitle.setStyleSheet(
+            "color: #94a3b8; font-size: 14px;"
+        )
+
+        layout.addWidget(heading)
+        layout.addWidget(subtitle)
+
+        # STATISTICS CARDS
+        grid = QGridLayout()
+        grid.setSpacing(15)
+
+        stats = [
+            ("Total Screenshots", "0"),
+            ("Duplicates Found", "0"),
+            ("Storage Used", "0 MB"),
+            ("Last Scan", "Not scanned"),
+        ]
+
+        for index, (title, value) in enumerate(stats):
+
+            card = QFrame()
+            card.setStyleSheet("""
+                QFrame {
+                    background-color: #1c2431;
+                    border-radius: 12px;
+                }
+            """)
+
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(18, 18, 18, 18)
+
+            title_label = QLabel(title)
+            title_label.setStyleSheet(
+                "color: #94a3b8; font-size: 13px;"
+            )
+
+            value_label = QLabel(value)
+            value_label.setStyleSheet("""
+                color: white;
+                font-size: 25px;
+                font-weight: bold;
+            """)
+
+            card_layout.addWidget(title_label)
+            card_layout.addWidget(value_label)
+
+            grid.addWidget(card, index // 2, index % 2)
+
+        layout.addLayout(grid)
+
+        # QUICK ACTIONS
+        actions_heading = QLabel("Quick Actions")
+        actions_heading.setStyleSheet("""
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+        """)
+
+        layout.addWidget(actions_heading)
+
+        scan_button = QPushButton("Scan Screenshot Folder")
+        gallery_button = QPushButton("Open Gallery")
+
+        for button in [scan_button, gallery_button]:
+
+            button.setMinimumHeight(45)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+
+            button.setStyleSheet("""
+                QPushButton {
+                    background-color: #2563eb;
+                    color: white;
+                    border: none;
+                    border-radius: 8px;
+                    font-size: 14px;
+                    padding: 10px;
+                }
+
+                QPushButton:hover {
+                    background-color: #1d4ed8;
+                }
+            """)
+
+            layout.addWidget(button)
+
+        # RECENT ACTIVITY
+        activity_heading = QLabel("Recent Activity")
+        activity_heading.setStyleSheet("""
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+        """)
+
+        activity = QLabel("No recent activity yet.")
+        activity.setStyleSheet(
+            "color: #94a3b8;"
+        )
+
+        layout.addWidget(activity_heading)
+        layout.addWidget(activity)
         layout.addStretch()
 
         return page
