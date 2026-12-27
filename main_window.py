@@ -11,8 +11,12 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStackedWidget,
     QFrame,
+
 )
 from PySide6.QtCore import Qt
+
+from PySide6.QtWidgets import QFileDialog
+from scanner import scan_folder
 
 
 class MainWindow(QMainWindow):
@@ -227,6 +231,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(actions_heading)
 
         scan_button = QPushButton("Scan Screenshot Folder")
+        scan_button.clicked.connect(self.start_scan)
         gallery_button = QPushButton("Open Gallery")
 
         for button in [scan_button, gallery_button]:
@@ -269,3 +274,27 @@ class MainWindow(QMainWindow):
         layout.addStretch()
 
         return page
+    def start_scan(self):
+
+        folder = QFileDialog.getExistingDirectory(
+            self,
+            "Select Screenshot Folder"
+        )
+
+        if not folder:
+            return
+
+        self.statusBar().showMessage("Scanning folder...")
+
+        images = scan_folder(folder)
+
+        self.statusBar().showMessage(
+            f"Scan complete | {len(images)} images found"
+        )
+
+        QMessageBox.information(
+            self,
+            "Scan Complete",
+            f"Successfully scanned folder.\n\n"
+            f"Images found: {len(images)}"
+        )
