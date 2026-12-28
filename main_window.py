@@ -11,11 +11,14 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStackedWidget,
     QFrame,
-
+    QFileDialog,
+    QMessageBox,
+    QScrollArea,
+    QDialog,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSize
+from PySide6.QtGui import QPixmap, QIcon
 
-from PySide6.QtWidgets import QFileDialog
 from scanner import scan_folder
 
 
@@ -27,6 +30,9 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("ScreenSense AI")
         self.setMinimumSize(1000, 650)
         self.resize(1280, 800)
+
+        # Store scanned image paths
+        self.scanned_images = []
 
         self.setup_ui()
         self.statusBar().showMessage("Ready | ScreenSense AI")
@@ -43,11 +49,9 @@ class MainWindow(QMainWindow):
         # SIDEBAR
         sidebar = QFrame()
         sidebar.setFixedWidth(230)
-        sidebar.setStyleSheet("""
-            QFrame {
-                background-color: #151922;
-            }
-        """)
+        sidebar.setStyleSheet(
+            "QFrame { background-color: #151922; }"
+        )
 
         sidebar_layout = QVBoxLayout(sidebar)
         sidebar_layout.setContentsMargins(15, 25, 15, 15)
@@ -63,7 +67,6 @@ class MainWindow(QMainWindow):
 
         sidebar_layout.addWidget(title)
 
-        # NAVIGATION
         self.pages = QStackedWidget()
 
         self.navigation = [
@@ -107,12 +110,15 @@ class MainWindow(QMainWindow):
 
             if name == "Dashboard":
                 self.pages.addWidget(self.create_dashboard())
+
+            elif name == "Gallery":
+                self.pages.addWidget(self.create_gallery())
+
             else:
                 self.pages.addWidget(self.create_page(name))
 
         sidebar_layout.addStretch()
 
-        # MAIN CONTENT
         content_layout = QVBoxLayout()
         content_layout.setContentsMargins(30, 30, 30, 30)
         content_layout.addWidget(self.pages)
@@ -126,40 +132,13 @@ class MainWindow(QMainWindow):
             }
         """)
 
-    def create_page(self, name):
-
-        page = QWidget()
-        layout = QVBoxLayout(page)
-
-        heading = QLabel(name)
-        heading.setStyleSheet("""
-            color: white;
-            font-size: 28px;
-            font-weight: bold;
-        """)
-
-        description = QLabel(
-            f"Welcome to the {name} section of ScreenSense AI."
-        )
-
-        description.setStyleSheet("""
-            color: #94a3b8;
-            font-size: 14px;
-        """)
-
-        layout.addWidget(heading)
-        layout.addWidget(description)
-        layout.addStretch()
-
-        return page
-
+    # DASHBOARD
     def create_dashboard(self):
 
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setSpacing(20)
 
-        # HEADING
         heading = QLabel("Dashboard")
         heading.setStyleSheet("""
             color: white;
@@ -170,14 +149,11 @@ class MainWindow(QMainWindow):
         subtitle = QLabel(
             "Your screenshot management overview"
         )
-        subtitle.setStyleSheet(
-            "color: #94a3b8; font-size: 14px;"
-        )
+        subtitle.setStyleSheet("color: #94a3b8;")
 
         layout.addWidget(heading)
         layout.addWidget(subtitle)
 
-        # STATISTICS CARDS
         grid = QGridLayout()
         grid.setSpacing(15)
 
@@ -199,7 +175,6 @@ class MainWindow(QMainWindow):
             """)
 
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(18, 18, 18, 18)
 
             title_label = QLabel(title)
             title_label.setStyleSheet(
@@ -220,7 +195,6 @@ class MainWindow(QMainWindow):
 
         layout.addLayout(grid)
 
-        # QUICK ACTIONS
         actions_heading = QLabel("Quick Actions")
         actions_heading.setStyleSheet("""
             color: white;
@@ -231,7 +205,6 @@ class MainWindow(QMainWindow):
         layout.addWidget(actions_heading)
 
         scan_button = QPushButton("Scan Screenshot Folder")
-        scan_button.clicked.connect(self.start_scan)
         gallery_button = QPushButton("Open Gallery")
 
         for button in [scan_button, gallery_button]:
@@ -256,7 +229,12 @@ class MainWindow(QMainWindow):
 
             layout.addWidget(button)
 
-        # RECENT ACTIVITY
+        scan_button.clicked.connect(self.start_scan)
+
+        gallery_button.clicked.connect(
+            lambda: self.pages.setCurrentIndex(1)
+        )
+
         activity_heading = QLabel("Recent Activity")
         activity_heading.setStyleSheet("""
             color: white;
@@ -265,15 +243,210 @@ class MainWindow(QMainWindow):
         """)
 
         activity = QLabel("No recent activity yet.")
-        activity.setStyleSheet(
-            "color: #94a3b8;"
-        )
+        activity.setStyleSheet("color: #94a3b8;")
 
         layout.addWidget(activity_heading)
         layout.addWidget(activity)
         layout.addStretch()
 
         return page
+
+    # PLACEHOLDER PAGES
+    def create_page(self, name):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        heading = QLabel(name)
+        heading.setStyleSheet("""
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+        """)
+
+        description = QLabel(
+            f"Welcome to the {name} section of ScreenSense AI."
+        )
+
+        description.setStyleSheet(
+            "color: #94a3b8; font-size: 14px;"
+        )
+
+        layout.addWidget(heading)
+        layout.addWidget(description)
+        layout.addStretch()
+
+        return page
+
+    # GALLERY
+    def create_gallery(self):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        heading = QLabel("Screenshot Gallery")
+        heading.setStyleSheet("""
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+        """)
+
+        subtitle = QLabel(
+            "Browse your scanned screenshots."
+        )
+        subtitle.setStyleSheet(
+            "color: #94a3b8; font-size: 14px;"
+        )
+
+        layout.addWidget(heading)
+        layout.addWidget(subtitle)
+
+        self.gallery_scroll = QScrollArea()
+        self.gallery_scroll.setWidgetResizable(True)
+        self.gallery_scroll.setStyleSheet("""
+            QScrollArea {
+                border: none;
+                background-color: transparent;
+            }
+        """)
+
+        self.gallery_container = QWidget()
+
+        self.gallery_layout = QGridLayout(
+            self.gallery_container
+        )
+
+        self.gallery_layout.setSpacing(15)
+        self.gallery_layout.setAlignment(
+            Qt.AlignmentFlag.AlignTop
+        )
+
+        self.gallery_scroll.setWidget(
+            self.gallery_container
+        )
+
+        layout.addWidget(self.gallery_scroll)
+
+        self.refresh_gallery()
+
+        return page
+
+    def refresh_gallery(self):
+
+        # Remove previous thumbnails
+        while self.gallery_layout.count():
+
+            item = self.gallery_layout.takeAt(0)
+
+            if item.widget():
+                item.widget().deleteLater()
+
+        if not self.scanned_images:
+
+            empty_label = QLabel(
+                "No screenshots found.\n"
+                "Go to Dashboard and scan a folder first."
+            )
+
+            empty_label.setStyleSheet("""
+                color: #94a3b8;
+                font-size: 16px;
+                padding: 30px;
+            """)
+
+            self.gallery_layout.addWidget(empty_label, 0, 0)
+
+            return
+
+        for index, image_path in enumerate(self.scanned_images):
+
+            card = QFrame()
+            card.setFixedSize(190, 185)
+
+            card.setStyleSheet("""
+                QFrame {
+                    background-color: #1c2431;
+                    border-radius: 10px;
+                }
+            """)
+
+            card_layout = QVBoxLayout(card)
+
+            pixmap = QPixmap(str(image_path))
+
+            thumbnail = QPushButton()
+            thumbnail.setFixedSize(160, 125)
+            thumbnail.setIcon(QIcon(pixmap))
+            thumbnail.setIconSize(QSize(150, 115))
+            thumbnail.setCursor(
+                Qt.CursorShape.PointingHandCursor
+            )
+
+            thumbnail.setStyleSheet("""
+                QPushButton {
+                    background-color: #293244;
+                    border: none;
+                    border-radius: 6px;
+                }
+            """)
+
+            thumbnail.clicked.connect(
+                lambda checked=False, path=image_path:
+                self.open_preview(path)
+            )
+
+            filename = QLabel(image_path.name)
+            filename.setStyleSheet("""
+                color: white;
+                font-size: 12px;
+            """)
+
+            filename.setAlignment(
+                Qt.AlignmentFlag.AlignCenter
+            )
+
+            filename.setWordWrap(True)
+
+            card_layout.addWidget(thumbnail)
+            card_layout.addWidget(filename)
+
+            self.gallery_layout.addWidget(
+                card,
+                index // 4,
+                index % 4
+            )
+
+    # IMAGE PREVIEW
+    def open_preview(self, image_path):
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(image_path.name)
+        dialog.resize(850, 650)
+
+        layout = QVBoxLayout(dialog)
+
+        image_label = QLabel()
+
+        pixmap = QPixmap(str(image_path))
+
+        image_label.setPixmap(
+            pixmap.scaled(
+                800,
+                550,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            )
+        )
+
+        image_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        layout.addWidget(image_label)
+
+        dialog.exec()
+
+    # FOLDER SCANNER
     def start_scan(self):
 
         folder = QFileDialog.getExistingDirectory(
@@ -286,15 +459,26 @@ class MainWindow(QMainWindow):
 
         self.statusBar().showMessage("Scanning folder...")
 
-        images = scan_folder(folder)
+        self.scanned_images = scan_folder(folder)
+
+        self.refresh_gallery()
 
         self.statusBar().showMessage(
-            f"Scan complete | {len(images)} images found"
+            f"Scan complete | {len(self.scanned_images)} images found"
         )
 
         QMessageBox.information(
             self,
             "Scan Complete",
-            f"Successfully scanned folder.\n\n"
-            f"Images found: {len(images)}"
+            f"Images found: {len(self.scanned_images)}"
         )
+
+
+if __name__ == "__main__":
+
+    app = QApplication(sys.argv)
+
+    window = MainWindow()
+    window.show()
+
+    sys.exit(app.exec())
