@@ -1,4 +1,6 @@
+from os import name
 import sys
+from unicodedata import name
 
 from PySide6.QtWidgets import (
     QApplication,
@@ -20,6 +22,7 @@ from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QPixmap, QIcon
 
 from scanner import scan_folder
+from duplicate_detector import find_duplicates
 
 
 class MainWindow(QMainWindow):
@@ -114,6 +117,9 @@ class MainWindow(QMainWindow):
             elif name == "Gallery":
                 self.pages.addWidget(self.create_gallery())
 
+            elif name == "Duplicates":
+                self.pages.addWidget(self.create_duplicates_page())
+
             else:
                 self.pages.addWidget(self.create_page(name))
 
@@ -131,6 +137,121 @@ class MainWindow(QMainWindow):
                 background-color: #0d1117;
             }
         """)
+    def create_duplicates_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        title = QLabel("Duplicate Detection")
+        title.setStyleSheet("""
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+        """)
+
+        description = QLabel(
+            "Find identical screenshots using SHA-256 hashing."
+        )
+
+        self.duplicates_summary = QLabel(
+            "Scan a screenshot folder first."
+        )
+
+        scan_button = QPushButton("Find Duplicates")
+        scan_button.clicked.connect(self.show_duplicates)
+
+        self.duplicates_scroll = QScrollArea()
+        self.duplicates_scroll.setWidgetResizable(True)
+
+        self.duplicates_container = QWidget()
+        self.duplicates_results_layout = QVBoxLayout(
+            self.duplicates_container
+        )
+
+        self.duplicates_scroll.setWidget(
+            self.duplicates_container
+        )
+
+        layout.addWidget(title)
+        layout.addWidget(description)
+        layout.addWidget(self.duplicates_summary)
+        layout.addWidget(scan_button)
+        layout.addWidget(self.duplicates_scroll)
+
+        return page
+
+    def show_duplicates(self):
+
+        # Clear previous results
+        while self.duplicates_results_layout.count():
+            item = self.duplicates_results_layout.takeAt(0)
+
+            widget = item.widget()
+
+            if widget:
+                widget.deleteLater()
+
+        if not self.scanned_images:
+            self.duplicates_summary.setText(
+                "Please scan a screenshot folder first."
+            )
+            return
+
+        duplicates = find_duplicates(self.scanned_images)
+
+        if not duplicates:
+            self.duplicates_summary.setText(
+                "No exact duplicates found."
+            )
+            return
+
+        total_files = sum(
+            len(paths) for paths in duplicates.values()
+        )
+
+        self.duplicates_summary.setText(
+            f"Found {len(duplicates)} duplicate groups "
+            f"containing {total_files} files."
+        )
+
+        for number, (file_hash, paths) in enumerate(
+            duplicates.items(), start=1
+        ):
+
+            card = QFrame()
+            card.setStyleSheet("""
+                QFrame {
+                    background-color: #252936;
+                    border-radius: 10px;
+                    padding: 10px;
+                }
+            """)
+
+            card_layout = QVBoxLayout(card)
+
+            heading = QLabel(
+                f"Duplicate Group {number}"
+            )
+
+            heading.setStyleSheet("""
+                font-size: 16px;
+                font-weight: bold;
+                color: #64D8FF;
+            """)
+
+            card_layout.addWidget(heading)
+
+            for path in paths:
+                file_label = QLabel(str(path))
+                file_label.setWordWrap(True)
+                file_label.setTextInteractionFlags(
+                    Qt.TextInteractionFlag.TextSelectableByMouse
+                )
+
+                card_layout.addWidget(file_label)
+
+            self.duplicates_results_layout.addWidget(card)
+
+        self.duplicates_results_layout.addStretch()
 
     # DASHBOARD
     def create_dashboard(self):
@@ -460,6 +581,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Scanning folder...")
 
         self.scanned_images = scan_folder(folder)
+        self.show_duplicates()
 
         self.refresh_gallery()
 
