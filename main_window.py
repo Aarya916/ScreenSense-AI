@@ -23,6 +23,7 @@ from PySide6.QtGui import QPixmap, QIcon
 
 from scanner import scan_folder
 from duplicate_detector import find_duplicates
+from similarity_detector import find_similar_images
 
 
 class MainWindow(QMainWindow):
@@ -159,6 +160,9 @@ class MainWindow(QMainWindow):
         scan_button = QPushButton("Find Duplicates")
         scan_button.clicked.connect(self.show_duplicates)
 
+        similar_button = QPushButton("Find Similar Images")
+        similar_button.clicked.connect(self.show_similar_images)
+
         self.duplicates_scroll = QScrollArea()
         self.duplicates_scroll.setWidgetResizable(True)
 
@@ -251,6 +255,82 @@ class MainWindow(QMainWindow):
 
             self.duplicates_results_layout.addWidget(card)
 
+        self.duplicates_results_layout.addStretch()
+    def show_similar_images(self):
+
+    # Clear previous results
+        while self.duplicates_results_layout.count():
+            item = self.duplicates_results_layout.takeAt(0)
+
+        widget = item.widget()
+
+        if widget:
+            widget.deleteLater()
+
+        if not self.scanned_images:
+            self.duplicates_summary.setText(
+            "Please scan a screenshot folder first."
+        )
+        return
+
+        similar_pairs = find_similar_images(
+            self.scanned_images,
+            threshold=5
+        )
+
+        if not similar_pairs:
+            self.duplicates_summary.setText(
+                "No visually similar images found."
+            )
+            return
+
+        self.duplicates_summary.setText(
+            f"Found {len(similar_pairs)} similar image pairs."
+        )
+
+        for number, pair in enumerate(similar_pairs, start=1):
+            self.duplicates_summary.setText(
+                f"Found {len(similar_pairs)} similar image pairs."
+            )
+
+        for number, pair in enumerate(similar_pairs, start=1):
+
+            card = QFrame()
+
+            card.setStyleSheet("""
+                QFrame {
+                    background-color: #252936;
+                    border-radius: 10px;
+                    padding: 10px;
+                }
+            """)
+
+            card_layout = QVBoxLayout(card)
+
+            heading = QLabel(f"Similar Image Pair {number}")
+
+            heading.setStyleSheet("""
+                font-size: 16px;
+                font-weight: bold;
+                color: #64D8FF;
+            """)
+
+            image1 = QLabel(f"Image 1: {pair['image1']}")
+            image2 = QLabel(f"Image 2: {pair['image2']}")
+            distance = QLabel(
+                f"Perceptual distance: {pair['distance']}"
+            )
+
+            for label in (image1, image2, distance):
+                label.setWordWrap(True)
+
+            card_layout.addWidget(heading)
+            card_layout.addWidget(image1)
+            card_layout.addWidget(image2)
+            card_layout.addWidget(distance)
+
+            self.duplicates_results_layout.addWidget(card)
+            
         self.duplicates_results_layout.addStretch()
 
     # DASHBOARD
@@ -562,6 +642,7 @@ class MainWindow(QMainWindow):
         image_label.setAlignment(
             Qt.AlignmentFlag.AlignCenter
         )
+        
 
         layout.addWidget(image_label)
 
